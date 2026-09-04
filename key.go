@@ -17,6 +17,15 @@
 // created on, since the kernel resource manager keeps transient handles private
 // to the connection that made them.
 //
+// Prefer a persistent handle for a second reason: cost. The resource manager
+// context-saves transient objects between commands, so a transient key pays to
+// be swapped back in on every signature, around ten times the cost of a
+// persistent one on a cloud vTPM. That penalty is charged to the transport, not
+// to the object, so a persistent key signs at transient speed for as long as any
+// transient object is loaded on the same descriptor. It does not cross
+// descriptors: a transient object another connection is holding costs this one
+// nothing.
+//
 // What you get is proof of possession without possession: crypto/tls only ever
 // asks a private key to sign a digest, the TPM does that internally, and the key
 // never enters process memory. A heap dump, a core file, or a swapped page has
@@ -181,9 +190,10 @@ func (k *Key) Public() crypto.PublicKey {
 //
 // Calls are serialized. A TPM executes one command at a time, so parallel
 // signing would either interleave on the transport or queue in the kernel
-// anyway. Expect roughly 20ms per signature on a cloud vTPM, paid once per full
-// TLS handshake. Session resumption and connection reuse avoid it on subsequent
-// connections.
+// anyway. Expect a couple of milliseconds per signature from a persistent key on
+// a cloud vTPM, and roughly ten times that from a transient one, paid once per
+// full TLS handshake. Session resumption and connection reuse avoid it on
+// subsequent connections.
 func (k *Key) Sign(rand io.Reader, digest []byte, opts crypto.SignerOpts) ([]byte, error) {
 	k.mu.Lock()
 	defer k.mu.Unlock()

@@ -53,12 +53,22 @@ func PersistentHandles(rw io.ReadWriter) ([]Handle, error) {
 			handles = append(handles, h)
 		}
 
-		// Nothing usable came back, so there is nowhere to resume from even if
-		// the TPM claims otherwise.
-		if !more || len(handles) == 0 {
+		// Nothing came back, so there is nowhere to resume from even if the TPM
+		// claims otherwise.
+		if !more || len(values) == 0 {
 			return handles, nil
 		}
-		next = uint32(handles[len(handles)-1]) + 1
+
+		// Resume past the last handle the TPM returned, not the last one we
+		// kept. Those differ when a page is skipped entirely, and resuming from
+		// a kept handle would leave next where it already was and ask the same
+		// question forever. Stopping at PersistentLast keeps the cursor inside
+		// the range we asked about.
+		last, ok := values[len(values)-1].(Handle)
+		if !ok || last >= Handle(tpm2.PersistentLast) {
+			return handles, nil
+		}
+		next = uint32(last) + 1
 	}
 }
 
