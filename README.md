@@ -80,7 +80,10 @@ is per machine, since each machine has its own TPM.
 Where the key sits matters as much as any of this. A transient object is swapped
 in and out by the kernel resource manager around each command, so every signature
 pays to load the key back in, roughly ten times the cost of a persistent one.
-Measurements are in
+That cost is charged to the transport rather than to the object, so a persistent
+key signs at transient speed while any transient object is loaded on the same
+descriptor. It stops there: a transient object held on another connection costs
+this one nothing. Measurements are in
 [go-tpm-tls-bench](https://github.com/bschaatsbergen/go-tpm-tls-bench).
 
 ## Tests
